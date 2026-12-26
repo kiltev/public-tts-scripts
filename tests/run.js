@@ -55,7 +55,7 @@ function runSpec(specPath) {
 }
 lua.lua_pushstring(L, to_luastring(read("inject/namd_back_perk19.lua")));
 lua.lua_setglobal(L, to_luastring("NAMD_BACK_SOURCE"));
-lua.lua_pushstring(L, to_luastring(read("inject/trap_perk19.lua")));
+lua.lua_pushstring(L, to_luastring(read("inject/dawnbringer_traps_perk19.lua")));
 lua.lua_setglobal(L, to_luastring("TRAP_SOURCE"));
 const failures = runSpec("tests/spec.lua") + runSpec("tests/namd_back_spec.lua") + runSpec("tests/trap_spec.lua");
 process.exit(failures > 0 ? 1 : 0);

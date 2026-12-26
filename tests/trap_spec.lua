@@ -1,10 +1,9 @@
 local failures = 0
 
-local CLASS_NAME = "Test Class"
-local PLAIN, POISONED = "Negative Trap", "Poisoned Negative Trap"
+local CLASS_NAME = "Dawnbringer"
+local PLAIN, POISONED = "Negative Trap", "Poisoned Trap"
 local FLAT_URL, MODEL_URL = "https://example.com/flat", "https://example.com/model"
-local POISON_URL = "https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison-2.unity3d"
-local CARD_NAME = "Example Card (15)"
+local POISON_URL = "https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison-3.unity3d"
 local terrainBag, registeredClass
 
 function Vector(x, y, z)
@@ -35,8 +34,8 @@ local function createTerrainBag()
 end
 
 local function createCard(name)
-  local card = FAKE_OBJECT({ _name = name, type = "Card", _pos = Vector(9, 1, 9), menu = {} })
-  function card.addContextMenuItem(label, action) table.insert(card.menu, { label = label, action = action }) end
+  local card = FAKE_OBJECT({ _name = name, type = "Card", _pos = Vector(9, 1, 9) })
+  function card.clearButtons() card._buttons = {} end
   return card
 end
 
@@ -59,53 +58,62 @@ local function loadEnvelope(figures, cards)
   _G.OBJECTS_BY_TAG, _G.ALL_OBJECTS = { Character = figures }, cards
   _G.OBJECTS_BY_GUID = { ["components.terrain"] = terrainBag }
   Global.call, spawnObjectData = answerApi, spawnWithLock
-  load("return {" .. TRAP_SOURCE:gsub("CLASS NAME", CLASS_NAME) .. "}")()
+  load("return {" .. TRAP_SOURCE .. "}")()
 end
 
-local function hasCondition(spawn, name, value)
-  for _, condition in ipairs(spawn.data.LuaScriptState.conditions) do
-    if condition.name == name and condition.value == value then return true end
-  end
-  return false
-end
-
-local function clickTrap(card, index)
+local function click(card, isRightClick)
   resetCapture()
-  card.menu[index].action("White")
-  return CAPTURE.dataSpawned[1]
+  local button = card.getButtons()[1]
+  _G[button.click_function](card, "White", isRightClick)
+  return CAPTURE.dataSpawned
 end
 
-local figure = FAKE_OBJECT({ _name = CLASS_NAME, _pos = Vector(1, 1, 1) })
-local card, unrelated = createCard(CARD_NAME), createCard("Unrelated (20)")
+local function describe(spawn)
+  local parts = {}
+  for _, condition in ipairs(spawn.data.LuaScriptState.conditions) do
+    table.insert(parts, condition.name .. " " .. condition.value)
+  end
+  return table.concat(parts, ", ")
+end
+
+self = FAKE_OBJECT({ _name = "Envelope" })
+local volley, resentment = createCard("Caustic Volley (19)"), createCard("Driven by Resentment (89)")
+local spite, caltrops = createCard("Sanguine Spite (31)"), createCard("Tainted Caltrops")
+local unrelated = createCard("Viper's Fangs (53)")
+local cards = { volley, resentment, spite, caltrops, unrelated }
 terrainBag = createTerrainBag()
-loadEnvelope({ figure }, { card, unrelated })
+loadEnvelope({}, cards)
 local spawnMenu = registeredClass.info.spawn
-local poisonTemplate = terrainBag._data.ContainedObjects[2]
+local template = terrainBag._data.ContainedObjects[2]
 
-check(registeredClass.name == CLASS_NAME and #spawnMenu == 3 and spawnMenu[1].name == "Existing",
-  "the quick menu gains two traps and keeps the class's own spawns")
-check(spawnMenu[2].name == PLAIN and spawnMenu[3].name == POISONED, "the quick menu offers both designs")
-check(poisonTemplate.Nickname == POISONED and poisonTemplate.CustomAssetbundle.AssetbundleURL == POISON_URL
-  and poisonTemplate.Tags[1] == "Terrain" and not poisonTemplate.Locked, "the poison design joins FHE's terrain bag")
-check(#card.menu == 2 and #unrelated.menu == 0, "only configured cards get trap menu items")
+check(registeredClass.name == CLASS_NAME and #spawnMenu == 2 and spawnMenu[1].name == "Existing"
+  and spawnMenu[2].name == POISONED, "the quick menu gains only the poison trap and keeps the class's own spawns")
+check(template.Nickname == POISONED and template.CustomAssetbundle.AssetbundleURL == POISON_URL
+  and template.Tags[1] == "Terrain" and not template.Locked, "the poison design joins FHE's terrain bag")
+check(#volley.getButtons() == 1 and #unrelated.getButtons() == 0, "only trap cards get a clickable spot")
+check(volley.getButtons()[1].position[3] > 0 and resentment.getButtons()[1].position[3] < 0,
+  "the spot sits on the half of the card that has the trap")
+check(#click(volley, false) == 0, "a left click does nothing, as on summon cards")
 
-local plainTrap = clickTrap(card, 1)
-check(plainTrap.data.CustomAssetbundle.AssetbundleURL == MODEL_URL, "a trap without poison uses Trapper's 3D model")
-check(hasCondition(plainTrap, "Damage", 3) and #plainTrap.data.LuaScriptState.conditions == 1, "the trap carries the card's damage")
-check(plainTrap.position.x == 1 and plainTrap.position.y == 4, "the trap spawns above the class figure")
+local volleyTraps = click(volley, true)
+check(#volleyTraps == 1 and describe(volleyTraps[1]) == "Damage 1, Poison 1", "Caustic Volley makes a damage 1 poison trap")
+check(volleyTraps[1].position.x == 9 and volleyTraps[1].position.z == 9, "the trap spawns at the clicked card")
+check(volleyTraps[1].data.CustomAssetbundle.AssetbundleURL == POISON_URL, "card traps use the poison design")
+check(describe(click(resentment, true)[1]) == "Damage 3, Poison 1", "Driven by Resentment makes a damage 3 poison trap")
 
-local poisonTrap = clickTrap(card, 2)
-check(poisonTrap.data.CustomAssetbundle.AssetbundleURL == POISON_URL, "a trap with poison uses the poison design")
-check(hasCondition(poisonTrap, "Damage", 2) and hasCondition(poisonTrap, "Poison", 1)
-  and hasCondition(poisonTrap, "Immobilize", 1), "the trap carries every condition from the card")
+local spiteTraps = click(spite, true)
+check(#spiteTraps == 2 and describe(spiteTraps[1]) == "Damage 4, Poison 1" and describe(spiteTraps[2]) == "Damage 4, Poison 1",
+  "Sanguine Spite makes two damage 4 poison traps from one click")
+check(spiteTraps[1].position.x == 8 and spiteTraps[2].position.x == 10, "two traps land side by side around the card")
+check(describe(click(caltrops, true)[1]) == "Poison 1, Stun 1", "Tainted Caltrops makes a poison and stun trap without damage")
 
-local drawn = createCard(CARD_NAME)
+local drawn = createCard("Caustic Volley (19)")
 onObjectSpawn(drawn)
-check(#drawn.menu == 2, "a card drawn later gets its trap menu items")
+check(#drawn.getButtons() == 1, "a card drawn later gets its spot")
 
-loadEnvelope({}, { card })
+loadEnvelope({}, cards)
 check(#terrainBag._data.ContainedObjects == 2, "loading again does not duplicate the poison design")
-check(clickTrap(drawn, 1).position.x == 9, "without a figure the trap spawns above the card")
+check(#volley.getButtons() == 1, "loading again does not stack a second spot on the card")
 
 io.write(failures == 0 and "ALL PASS\n" or failures .. " FAILURE(S)\n")
 return failures
