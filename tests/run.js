@@ -55,7 +55,15 @@ function runSpec(specPath) {
 }
 lua.lua_pushstring(L, to_luastring(read("inject/namd_back_perk19.lua")));
 lua.lua_setglobal(L, to_luastring("NAMD_BACK_SOURCE"));
-lua.lua_pushstring(L, to_luastring(read("inject/dawnbringer_traps_perk19.lua")));
-lua.lua_setglobal(L, to_luastring("TRAP_SOURCE"));
-const failures = runSpec("tests/spec.lua") + runSpec("tests/namd_back_spec.lua") + runSpec("tests/trap_spec.lua");
+function setTrapSource(source) {
+  lua.lua_pushstring(L, to_luastring(source));
+  lua.lua_setglobal(L, to_luastring("TRAP_SOURCE"));
+}
+let failures = runSpec("tests/spec.lua") + runSpec("tests/namd_back_spec.lua");
+setTrapSource(read("inject/dawnbringer_traps_perk19.lua"));
+failures += runSpec("tests/trap_spec.lua");
+const standaloneTraps = `(function() ${read("standalone/dawnbringer_traps.lua")}\nonLoad() end)()`;
+setTrapSource(standaloneTraps);
+failures += runSpec("tests/trap_spec.lua");
+failures += runSpec("tests/trap_standalone_spec.lua");
 process.exit(failures > 0 ? 1 : 0);
