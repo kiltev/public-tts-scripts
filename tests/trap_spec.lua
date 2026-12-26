@@ -1,9 +1,9 @@
 local failures = 0
 
 local CLASS_NAME = "Test Class"
-local PLAIN, POISONED = "Negative Trap", "Negative Trap (Poison)"
+local PLAIN, POISONED = "Negative Trap", "Poisoned Negative Trap"
 local FLAT_URL, MODEL_URL = "https://example.com/flat", "https://example.com/model"
-local POISON_URL = "https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison.unity3d"
+local POISON_URL = "https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison-2.unity3d"
 local CARD_NAME = "Example Card (15)"
 local terrainBag, registeredClass
 

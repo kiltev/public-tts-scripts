@@ -3,8 +3,8 @@ local N="CLASS NAME"
 local T={
 ["Example Card"]={{3},{2,"Poison","Immobilize"}},
 }
-local U,D="https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison.","Negative Trap"
-local V=D.." (Poison)"
+local U,D="https://raw.githubusercontent.com/kiltev/public-tts-scripts/main/assets/trapper-poison-2.","Negative Trap"
+local V="Poisoned "..D
 local function B()return getObjectFromGUID("components.terrain")end
 local function G(n)for _,o in ipairs(B().getData().ContainedObjects)do if o.Nickname==n then for _,s in pairs(o.States or{})do o=s end o.States=nil return o end end end
 local function S(c,t)local k,v,p={},D,c
